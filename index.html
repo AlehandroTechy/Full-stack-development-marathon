@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 16px;
+    }
+    select {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 20px;
+      background: #4a90d9;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    button:hover {
+      background: #357abd;
+    }
+    .bulk-input {
+      margin-bottom: 20px;
+    }
+    .bulk-input textarea {
+      width: 100%;
+      height: 80px;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      resize: vertical;
+    }
+    #taskList {
+      background: white;
+      border-radius: 4px;
+      padding: 15px;
+      min-height: 200px;
+    }
+    .task-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .task-item:last-child {
+      border-bottom: none;
+    }
+    .task-info {
+      flex: 1;
+    }
+    .task-priority {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      margin-left: 10px;
+    }
+    .priority-high {
+      background: #ffebee;
+      color: #c62828;
+    }
+    .priority-normal {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+    .priority-low {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .remove-btn {
+      background: #e57373;
+      padding: 5px 10px;
+      font-size: 14px;
+      margin-left: 10px;
+    }
+    .remove-btn:hover {
+      background: #d32f2f;
+    }
+    #saveBtn {
+      background: #66bb6a;
+      margin-top: 10px;
+    }
+    #saveBtn:hover {
+      background: #43a047;
+    }
+    #listBtn {
+      background: #ff9800;
+    }
+    #listBtn:hover {
+      background: #f57c00;
+    }
+    .status {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 4px;
+      display: none;
+    }
+    .status.show {
+      display: block;
+    }
+    .status.success {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .status.error {
+      background: #ffebee;
+      color: #c62828;
+    }
+    .empty {
+      color: #999;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Task Manager</h1>
+  
+  <div class="input-group">
+    <input type="text" id="taskInput" placeholder="New Task">
+    <select id="prioritySelect">
+      <option value="normal">Normal</option>
+      <option value="high">High</option>
+      <option value="low">Low</option>
+    </select>
+    <button id="addBtn">Add Task</button>
+  </div>
+
+  <div class="bulk-input">
+    <label for="bulkTasks">Bulk Add (comma-separated):</label>
+    <textarea id="bulkTasks" placeholder="Task 1, Task 2, Task 3"></textarea>
+    <button id="bulkAddBtn" style="margin-top: 5px;">Add Multiple Tasks</button>
+  </div>
+
+  <div>
+    <button id="listBtn">List All Tasks</button>
+    <button id="saveBtn">Save Tasks (Async)</button>
+  </div>
+
+  <div id="taskList">
+    <div class="empty">No tasks yet. Add a task above!</div>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <script src="taskManager.js"></script>
+  <script>
+    // Create task manager instance
+    const taskManager = createTaskManager();
+
+    // DOM Elements
+    const taskInput = document.getElementById('taskInput');
+    const prioritySelect = document.getElementById('prioritySelect');
+    const addBtn = document.getElementById('addBtn');
+    const bulkTasks = document.getElementById('bulkTasks');
+    const bulkAddBtn = document.getElementById('bulkAddBtn');
+    const listBtn = document.getElementById('listBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const taskList = document.getElementById('taskList');
+    const status = document.getElementById('status');
+
+    // Show status message
+    function showStatus(message, isError = false) {
+      status.textContent = message;
+      status.className = 'status show ' + (isError ? 'error' : 'success');
+      setTimeout(() => {
+        status.className = 'status';
+      }, 3000);
+    }
+
+    // Render tasks
+    function renderTasks() {
+      const tasks = taskManager.listTasks();
+      if (tasks === 'No tasks available') {
+        taskList.innerHTML = '<div class="empty">No tasks yet. Add a task above!</div>';
+        return;
+      }
+      
+      // Parse the tasks from the string output
+      const lines = tasks.split('\n');
+      taskList.innerHTML = lines.map((line, index) => {
+        const match = line.match(/^\d+: \[(\w+)\] (.+)$/);
+        if (match) {
+          const priority = match[1];
+          const task = match[2];
+          return `
+            <div class="task-item">
+              <span class="task-info">
+                <strong>${index + 1}.</strong> ${task}
+                <span class="task-priority priority-${priority}">${priority}</span>
+              </span>
+              <button class="remove-btn" data-index="${index}">Remove</button>
+            </div>
+          `;
+        }
+        return '';
+      }).join('');
+    }
+
+    // Add single task
+    addBtn.addEventListener('click', () => {
+      const task = taskInput.value;
+      const priority = prioritySelect.value;
+      const result = taskManager.addTask(task, priority);
+      showStatus(result);
+      taskInput.value = '';
+      renderTasks();
+    });
+
+    // Add multiple tasks (bulk)
+    bulkAddBtn.addEventListener('click', () => {
+      const items = bulkTasks.value.split(',').map(s => s.trim()).filter(s => s);
+      if (items.length > 0) {
+        const result = taskManager.addTasks(...items);
+        showStatus(result);
+        bulkTasks.value = '';
+        renderTasks();
+      } else {
+        showStatus('Please enter tasks separated by commas', true);
+      }
+    });
+
+    // List all tasks
+    listBtn.addEventListener('click', () => {
+      const tasks = taskManager.listTasks();
+      showStatus(tasks);
+      renderTasks();
+    });
+
+    // Save tasks (async)
+    saveBtn.addEventListener('click', () => {
+      showStatus('Saving tasks...');
+      taskManager.saveTasks((error, data) => {
+        if (error) {
+          showStatus('Error saving: ' + error, true);
+        } else {
+          showStatus('Tasks saved successfully!\n' + data);
+        }
+      });
+    });
+
+    // Remove task (event delegation)
+    taskList.addEventListener('click', (e) => {
+      if (e.target.classList.contains('remove-btn')) {
+        const index = parseInt(e.target.dataset.index);
+        const result = taskManager.removeTask(index);
+        showStatus(result);
+        renderTasks();
+      }
+    });
+
+    // Enter key to add task
+    taskInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        addBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
