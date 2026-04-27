@@ -26,6 +26,7 @@ function createTaskManager() {
 
     /**
      * Add multiple tasks using rest parameters
+     * Demonstrates: ...items gathers all arguments into an array
      * @param {...string} items - Variable number of task items
      */
     addTasks(...items) {
