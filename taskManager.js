@@ -69,11 +69,13 @@ function createTaskManager() {
 
     /**
      * Simulate asynchronous save operation
+     * Demonstrates: Callback pattern, setTimeout, event loop
      * @param {function} callback - Function to call after save completes
      */
     saveTasks(callback) {
       // Simulate server delay using setTimeout
-      // This schedules a task on the Callback Queue
+      // setTimeout schedules a task on the Callback Queue
+      // The Event Loop processes it when the call stack is empty
       setTimeout(() => {
         const data = JSON.stringify(tasks, null, 2);
         callback(null, data);
